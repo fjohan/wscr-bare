@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>WSCR Bare</title>
+  <link rel="stylesheet" href="bare.css"/>
+</head>
+<body>
+  <main class="app">
+    <h1>WSCR Bare</h1>
+
+    <div class="mode-switch" role="tablist" aria-label="Panels">
+      <button id="b_show_record" type="button" class="is-active" aria-selected="true">Record</button>
+      <button id="b_show_analysis" type="button" aria-selected="false">Replay + Analysis</button>
+    </div>
+
+    <section id="recordPanel" class="panel is-active" aria-label="Recording panel">
+      <label for="userCode">Code (6 letters or digits)</label>
+      <input
+        id="userCode"
+        type="text"
+        maxlength="6"
+        autocomplete="off"
+        autocorrect="off"
+        spellcheck="false"
+        inputmode="latin"
+      />
+
+      <div class="actions">
+        <button id="b_record" type="button" disabled>Start</button>
+        <button id="b_recstop" type="button" disabled>Stop</button>
+      </div>
+
+      <div id="activeNoteInfo">Active text: -</div>
+
+      <label for="recorder">Recording window</label>
+      <textarea id="recorder" rows="12" cols="80" placeholder="Write your text here..."></textarea>
+
+      <label for="messages">Messages</label>
+      <textarea id="messages" rows="6" cols="80" readonly></textarea>
+    </section>
+
+    <section id="analysisPanel" class="panel" hidden aria-label="Replay and analysis panel">
+      <section class="notes-panel">
+        <div class="notes-head">
+          <h2>Texts</h2>
+          <div class="notes-actions">
+            <button id="b_newnote" type="button">New text</button>
+            <button id="b_deletenote" type="button">Delete</button>
+          </div>
+        </div>
+        <label for="noteSelect">Saved texts</label>
+        <select id="noteSelect" size="8"></select>
+      </section>
+
+      <section class="graph-panel">
+        <div class="graph-head">
+          <h2>Process Graph</h2>
+        </div>
+        <canvas id="processGraph" height="260"></canvas>
+        <div id="graphInfo">Select a text to load process/product/position and pause analysis.</div>
+      </section>
+
+      <section class="replay-panel">
+        <div class="replay-head">
+          <h2>Replay</h2>
+          <div class="replay-actions">
+            <button id="b_replay_toggle" type="button" disabled>Play</button>
+          </div>
+        </div>
+
+        <div class="replay-controls">
+          <label for="replaySpeed">Speed</label>
+          <select id="replaySpeed">
+            <option value="0.5">0.5x</option>
+            <option value="1" selected>1x</option>
+            <option value="2">2x</option>
+            <option value="4">4x</option>
+            <option value="8">8x</option>
+            <option value="16">16x</option>
+          </select>
+          <span id="replayCursorInfo">Cursor: -</span>
+          <span id="replayTimeInfo">00:00.000 / 00:00.000</span>
+        </div>
+
+        <input id="replayProgress" type="range" min="0" max="0" value="0" step="1" disabled />
+        <textarea id="replayView" rows="8" cols="80" readonly placeholder="Replay view"></textarea>
+      </section>
+    </section>
+  </main>
+
+  <script src="helpers_js/idbStore.js?v=20260204a"></script>
+  <script src="ext_js/pako.min.js"></script>
+  <script src="ext_js/diff_match_patch.js"></script>
+  <script src="bare.js"></script>
+  <script src="replay.js"></script>
+  <script src="process-graph.js"></script>
+</body>
+</html>
