@@ -4,14 +4,12 @@ const NOTES_INDEX_KEY = "wsnotes_index_v1";
 const NOTE_KEY_PREFIX = "wsnote_";
 
 let recorder;
-let messages;
 let userCode;
 let bRecord;
+let bContinue;
 let bRecStop;
-let bNewNote;
 let bDeleteNote;
 let noteSelect;
-let activeNoteInfo;
 let bShowRecord;
 let bShowAnalysis;
 let recordPanel;
@@ -93,11 +91,6 @@ function deriveTextRecordDiffs(records) {
   return result;
 }
 
-function appendMessage(text) {
-  messages.value += text + "\n";
-  messages.scrollTop = messages.scrollHeight;
-}
-
 function sanitizeCode(raw) {
   return String(raw || "").replace(/[^a-z0-9]/gi, "").slice(0, 6);
 }
@@ -125,16 +118,6 @@ function getNoteDisplayTitle(note) {
   return "Untitled";
 }
 
-function setRecordButtonsState(isRecording) {
-  bRecord.disabled = isRecording || userCode.value.length !== 6 || !activeNoteId;
-  bRecStop.disabled = !isRecording;
-}
-
-function checkUserCode() {
-  userCode.value = sanitizeCode(userCode.value);
-  setRecordButtonsState(Boolean(recorder.recording));
-}
-
 function setPanel(which) {
   const showRecord = which === "record";
   recordPanel.hidden = !showRecord;
@@ -144,6 +127,22 @@ function setPanel(which) {
   bShowAnalysis.classList.toggle("is-active", !showRecord);
   bShowRecord.setAttribute("aria-selected", showRecord ? "true" : "false");
   bShowAnalysis.setAttribute("aria-selected", showRecord ? "false" : "true");
+
+  if (!showRecord) {
+    noteSelect.dispatchEvent(new Event("change"));
+  }
+}
+
+function setRecordButtonsState(isRecording) {
+  const hasCode = userCode.value.length === 6;
+  bRecord.disabled = isRecording || !hasCode;
+  bContinue.disabled = isRecording || !hasCode || !activeNoteId;
+  bRecStop.disabled = !isRecording;
+}
+
+function checkUserCode() {
+  userCode.value = sanitizeCode(userCode.value);
+  setRecordButtonsState(Boolean(recorder.recording));
 }
 
 async function getNotesIndex() {
@@ -158,21 +157,6 @@ async function setNotesIndex(ids) {
 async function saveNote(note) {
   await idbStore.setItem(noteStorageKey(note.id), note);
   notesById.set(note.id, note);
-}
-
-function updateActiveNoteInfo() {
-  const note = notesById.get(activeNoteId);
-  if (!note) {
-    activeNoteInfo.textContent = "Active text: -";
-    return;
-  }
-  activeNoteInfo.textContent = "Active text: " + getNoteDisplayTitle(note) + " (" + formatWhen(note.updatedAt) + ")";
-}
-
-function emitActiveNoteChanged() {
-  window.dispatchEvent(new CustomEvent("wscr:active-note", {
-    detail: { noteId: activeNoteId }
-  }));
 }
 
 function renderNoteOptions() {
@@ -194,20 +178,14 @@ function renderNoteOptions() {
 function loadActiveNoteIntoEditor() {
   const note = notesById.get(activeNoteId);
   recorder.value = note ? (note.text || "") : "";
-  updateActiveNoteInfo();
 }
 
-async function createNewNote() {
-  if (recorder.recording) {
-    appendMessage("Stop recording before creating a new text.");
-    return;
-  }
-
+async function createNote(seedText) {
   const ids = await getNotesIndex();
   const now = Date.now();
   const note = {
     id: createNoteId(),
-    text: "",
+    text: typeof seedText === "string" ? seedText : "",
     createdAt: now,
     updatedAt: now,
     logKeys: []
@@ -220,17 +198,11 @@ async function createNewNote() {
   activeNoteId = note.id;
   renderNoteOptions();
   loadActiveNoteIntoEditor();
-  setRecordButtonsState(Boolean(recorder.recording));
-  emitActiveNoteChanged();
-  appendMessage("Created new text.");
+  return note;
 }
 
 async function deleteActiveNote() {
-  if (!activeNoteId) {
-    return;
-  }
-  if (recorder.recording) {
-    appendMessage("Stop recording before deleting a text.");
+  if (!activeNoteId || recorder.recording) {
     return;
   }
 
@@ -260,18 +232,16 @@ async function deleteActiveNote() {
   notesById.delete(note.id);
 
   if (notesById.size < 1) {
-    await createNewNote();
-    appendMessage("Deleted text and created a new empty one.");
-    return;
+    await createNote("");
+  } else {
+    const sorted = Array.from(notesById.values()).sort((a, b) => b.updatedAt - a.updatedAt);
+    activeNoteId = sorted[0].id;
+    renderNoteOptions();
+    loadActiveNoteIntoEditor();
   }
 
-  const sorted = Array.from(notesById.values()).sort((a, b) => b.updatedAt - a.updatedAt);
-  activeNoteId = sorted[0].id;
-  renderNoteOptions();
-  loadActiveNoteIntoEditor();
   setRecordButtonsState(Boolean(recorder.recording));
-  emitActiveNoteChanged();
-  appendMessage("Deleted text.");
+  noteSelect.dispatchEvent(new Event("change"));
 }
 
 async function loadAllNotes() {
@@ -298,7 +268,6 @@ async function persistActiveNote(partial) {
   await saveNote(next);
   renderNoteOptions();
   noteSelect.value = activeNoteId;
-  updateActiveNoteInfo();
 }
 
 function doRecording() {
@@ -322,17 +291,21 @@ function doRecording() {
   recorder.recording = true;
 
   header_record.starttime = Date.now();
-  appendMessage("Recording started at " + header_record.starttime + ".");
   setRecordButtonsState(true);
 }
 
-function startRecording() {
+async function startRecordingNewText() {
   if (recorder.recording) {
-    appendMessage("Already recording.");
     return;
   }
-  if (!activeNoteId) {
-    appendMessage("Select or create a text first.");
+
+  await createNote("");
+  recorder.value = "";
+  doRecording();
+}
+
+function continueRecording() {
+  if (recorder.recording || !activeNoteId) {
     return;
   }
   doRecording();
@@ -362,24 +335,20 @@ async function saveSessionLog() {
     compressed = pako.deflate(jsonStr);
   } catch (e) {
     console.error(e);
-    appendMessage("Compression failed.");
     return "";
   }
 
   try {
     await idbStore.setItem(key, compressed);
-    appendMessage("Saved to IndexedDB as " + key + ".");
     return key;
   } catch (e) {
     console.error(e);
-    appendMessage("IndexedDB save failed.");
     return "";
   }
 }
 
 async function stopRecording() {
   if (!recorder.recording) {
-    appendMessage("Not recording.");
     return;
   }
 
@@ -395,11 +364,9 @@ async function stopRecording() {
   recorder.removeEventListener("input", recordInput, false);
   recorder.removeEventListener("scroll", recordScroll, false);
 
-  appendMessage("Recording ended at " + header_record.endtime + ".");
   setRecordButtonsState(false);
 
   if (Object.keys(text_record).length < 1) {
-    appendMessage("No text records.");
     return;
   }
 
@@ -421,7 +388,6 @@ async function stopRecording() {
     lastLogKey: logKey,
     logKeys: logKeys
   });
-  emitActiveNoteChanged();
 }
 
 function recordKeyDown(e) {
@@ -478,9 +444,8 @@ function recordScroll() {
   scroll_record[t] = recorder.scrollTop;
 }
 
-async function onNoteSelectionChange() {
+function onNoteSelectionChange() {
   if (recorder.recording) {
-    appendMessage("Stop recording before switching texts.");
     noteSelect.value = activeNoteId;
     return;
   }
@@ -488,14 +453,13 @@ async function onNoteSelectionChange() {
   activeNoteId = noteSelect.value;
   loadActiveNoteIntoEditor();
   setRecordButtonsState(Boolean(recorder.recording));
-  emitActiveNoteChanged();
 }
 
 async function bootstrapNotes() {
   await loadAllNotes();
 
   if (notesById.size < 1) {
-    await createNewNote();
+    await createNote("");
     return;
   }
 
@@ -504,20 +468,16 @@ async function bootstrapNotes() {
   renderNoteOptions();
   loadActiveNoteIntoEditor();
   setRecordButtonsState(Boolean(recorder.recording));
-  emitActiveNoteChanged();
-  appendMessage("Loaded " + sorted.length + " saved text(s).");
 }
 
 function init() {
   recorder = document.getElementById("recorder");
-  messages = document.getElementById("messages");
   userCode = document.getElementById("userCode");
   bRecord = document.getElementById("b_record");
+  bContinue = document.getElementById("b_continue");
   bRecStop = document.getElementById("b_recstop");
-  bNewNote = document.getElementById("b_newnote");
   bDeleteNote = document.getElementById("b_deletenote");
   noteSelect = document.getElementById("noteSelect");
-  activeNoteInfo = document.getElementById("activeNoteInfo");
   bShowRecord = document.getElementById("b_show_record");
   bShowAnalysis = document.getElementById("b_show_analysis");
   recordPanel = document.getElementById("recordPanel");
@@ -528,18 +488,20 @@ function init() {
   initDiffEngine();
 
   userCode.addEventListener("input", checkUserCode);
-  bRecord.addEventListener("click", startRecording);
-  bRecStop.addEventListener("click", stopRecording);
-  bNewNote.addEventListener("click", () => {
-    createNewNote().catch((err) => {
+  bRecord.addEventListener("click", () => {
+    startRecordingNewText().catch((err) => {
       console.error(err);
-      appendMessage("Failed to create text.");
+    });
+  });
+  bContinue.addEventListener("click", continueRecording);
+  bRecStop.addEventListener("click", () => {
+    stopRecording().catch((err) => {
+      console.error(err);
     });
   });
   bDeleteNote.addEventListener("click", () => {
     deleteActiveNote().catch((err) => {
       console.error(err);
-      appendMessage("Failed to delete text.");
     });
   });
   noteSelect.addEventListener("change", onNoteSelectionChange);
@@ -547,18 +509,15 @@ function init() {
   bShowRecord.addEventListener("click", () => setPanel("record"));
   bShowAnalysis.addEventListener("click", () => setPanel("analysis"));
 
-  // Backwards-compatible: this helper derives edit operations from existing text_records.
   window.wscrBare = {
     deriveTextRecordDiffs: deriveTextRecordDiffs
   };
 
   setPanel("record");
   setRecordButtonsState(false);
-  appendMessage("Ready.");
 
   bootstrapNotes().catch((err) => {
     console.error(err);
-    appendMessage("Failed to load saved texts.");
   });
 }
 

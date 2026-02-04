@@ -6,8 +6,8 @@
 It keeps only the essentials:
 - two-mode UI: `Record` and `Replay + Analysis`
 - user code input (`#userCode`, 6 alnum chars)
-- text workspace (`New text`, `Delete`, saved-text selector)
-- recording textarea (`#recorder`) with `Start` / `Stop`
+- text workspace (`Delete`, saved-text selector)
+- recording textarea (`#recorder`) with `Start` / `Continue` / `Stop`
 - event logging (keyboard, mouse, input, scroll)
 - local persistence to IndexedDB (compressed with `pako` for logs)
 - note replay from saved logs (timeline, speed, progress slider, auto-load on text select)

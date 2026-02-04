@@ -1,0 +1,20 @@
+# WSCR Bare
+
+Minimal web app for capturing writing-process logs and replaying/analyzing them.
+
+## What it does
+- Record writing sessions (`text`, `cursor`, `key`, `scroll`, timestamps).
+- Save compressed session logs to IndexedDB as `wslog_*`.
+- Manage multiple texts in IndexedDB (`wsnotes_index_v1`, `wsnote_<id>`).
+- Replay sessions with speed control + timeline slider.
+- Analyze with a Process Graph (Process/Product/Position + pauses).
+
+## Panels
+- `Record`: code + `Start` / `Continue` / `Stop` + recording textarea.
+- `Replay + Analysis`: saved texts, delete, replay, process graph.
+
+## Notes
+- Log payload format is backward compatible:
+  - `header_records`, `text_records`, `cursor_records`, `key_records`, `scroll_records`
+- Includes helper API:
+  - `window.wscrBare.deriveTextRecordDiffs(text_records)`

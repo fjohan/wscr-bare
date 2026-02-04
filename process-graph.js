@@ -111,7 +111,24 @@
     for (const session of sessions) {
       const textRecords = (session.log && session.log.text_records) || {};
       const cursorRecords = (session.log && session.log.cursor_records) || {};
+      const header = (session.log && session.log.header_records) || {};
       const times = collectTimes(textRecords, cursorRecords);
+
+      const startTs = Number(header.starttime);
+      if (Number.isFinite(startTs) && startTs > 0) {
+        const pos0 = parseCursor(currentCursor);
+        const initialProduct = currentText.length;
+        const initialPosition = Math.max(0, Math.min(initialProduct, pos0.end));
+        const initialPause = prevTs > 0 ? Math.max(0, startTs - prevTs) : 0;
+        points.push({
+          ts: startTs,
+          process: processChars,
+          product: initialProduct,
+          position: initialPosition,
+          pauseMs: initialPause
+        });
+        prevTs = startTs;
+      }
 
       for (const ts of times) {
         const textAtTs = textRecords[String(ts)];
@@ -452,17 +469,6 @@
     }));
   }
 
-  function onNoteChanged(ev) {
-    const detail = ev && ev.detail;
-    if (detail && detail.noteId && detail.noteId !== noteSelect.value) {
-      return;
-    }
-    loadProcessGraphForCurrentNote().catch((err) => {
-      console.error(err);
-      resetGraph("Failed to load process graph.");
-    });
-  }
-
   function initProcessGraph() {
     noteSelect = document.getElementById("noteSelect");
     canvas = document.getElementById("processGraph");
@@ -483,7 +489,6 @@
     });
     canvas.addEventListener("click", onGraphClick);
     window.addEventListener("wscr:replay-state", onReplayState);
-    window.addEventListener("wscr:active-note", onNoteChanged);
     window.addEventListener("resize", drawGraph);
 
     resetGraph("Select a text to load process/product/position and pause analysis.");

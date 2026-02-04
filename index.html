@@ -19,29 +19,25 @@
     </div>
 
     <section id="recordPanel" class="panel is-active" aria-label="Recording panel">
-      <label for="userCode">Code (6 letters or digits)</label>
-      <input
-        id="userCode"
-        type="text"
-        maxlength="6"
-        autocomplete="off"
-        autocorrect="off"
-        spellcheck="false"
-        inputmode="latin"
-      />
-
       <div class="actions">
+        <input
+          id="userCode"
+          type="text"
+          maxlength="6"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+          inputmode="latin"
+          placeholder="Code (6)"
+          aria-label="Code (6 letters or digits)"
+        />
         <button id="b_record" type="button" disabled>Start</button>
+        <button id="b_continue" type="button" disabled>Continue</button>
         <button id="b_recstop" type="button" disabled>Stop</button>
       </div>
 
-      <div id="activeNoteInfo">Active text: -</div>
-
       <label for="recorder">Recording window</label>
       <textarea id="recorder" rows="12" cols="80" placeholder="Write your text here..."></textarea>
-
-      <label for="messages">Messages</label>
-      <textarea id="messages" rows="6" cols="80" readonly></textarea>
     </section>
 
     <section id="analysisPanel" class="panel" hidden aria-label="Replay and analysis panel">
@@ -49,7 +45,6 @@
         <div class="notes-head">
           <h2>Texts</h2>
           <div class="notes-actions">
-            <button id="b_newnote" type="button">New text</button>
             <button id="b_deletenote" type="button">Delete</button>
           </div>
         </div>

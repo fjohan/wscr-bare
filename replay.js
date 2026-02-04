@@ -180,6 +180,7 @@
   function buildSessionTimeline(logObj, carryText, carryCursor) {
     const textRecords = (logObj && logObj.text_records) || {};
     const cursorRecords = (logObj && logObj.cursor_records) || {};
+    const header = (logObj && logObj.header_records) || {};
 
     const times = new Set();
     for (const k of Object.keys(textRecords)) {
@@ -199,6 +200,11 @@
     const out = [];
     let text = carryText;
     let cursor = carryCursor;
+
+    const startTs = Number(header.starttime);
+    if (Number.isFinite(startTs) && startTs > 0) {
+      out.push({ ts: startTs, text: text, cursor: cursor });
+    }
 
     for (const ts of sorted) {
       const textAtTs = textRecords[String(ts)];
@@ -333,17 +339,6 @@
     renderReplayAtOffset(Number.isFinite(v) ? v : 0);
   }
 
-  function onNoteChanged(ev) {
-    const detail = ev && ev.detail;
-    if (detail && detail.noteId && detail.noteId !== getSelectedNoteId()) {
-      return;
-    }
-    loadReplayForCurrentNote().catch((err) => {
-      console.error(err);
-      resetReplay();
-    });
-  }
-
   function initReplay() {
     noteSelect = document.getElementById("noteSelect");
     bReplayToggle = document.getElementById("b_replay_toggle");
@@ -366,7 +361,6 @@
         resetReplay();
       });
     });
-    window.addEventListener("wscr:active-note", onNoteChanged);
     window.addEventListener("wscr:replay-seek", onExternalReplaySeek);
 
     resetReplay();
